@@ -99,6 +99,11 @@ TRACKING_QUERY_PARAMS = {
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+APIFY_API_TOKEN = os.environ.get("APIFY_API_TOKEN", "").strip()
+APIFY_LINKEDIN_ACTOR = os.environ.get(
+    "APIFY_LINKEDIN_ACTOR", "harvestapi~linkedin-post-search"
+).strip()
+APIFY_MAX_POSTS = int(os.environ.get("APIFY_MAX_POSTS", "10").strip() or "10")
 X_AUTH_TOKEN = os.environ.get("X_AUTH_TOKEN", "").strip()
 X_CT0 = os.environ.get("X_CT0", "").strip()
 
@@ -456,17 +461,152 @@ def deduplicate_jobs(jobs: list[dict], seen: set[str]) -> list[dict]:
     return new_jobs
 
 
+def fetch_linkedin_posts_apify() -> list[dict]:
+    """Fetch recent LinkedIn HR/TA hiring posts via Apify (no LinkedIn cookies required)."""
+    if not APIFY_API_TOKEN:
+        print("[Apify] APIFY_API_TOKEN not set; skipping LinkedIn posts.")
+        return []
+
+    results = []
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=HOURS_OLD)
+    # Keep each query <= 5 boolean operators to respect harvestapi/linkedin-post-search limits.
+    # 3 queries x 10 posts x 2 runs/day ~= 1,800 posts/month (within Apify's $5/mo free tier).
+    queries = [
+        'hiring ("business analyst" OR "data analyst" OR "product analyst") (gurugram OR noida OR delhi)',
+        'hiring ("founder\'s office" OR "chief of staff" OR "program manager") (gurugram OR noida OR delhi)',
+        'hiring (gtm OR "go to market" OR strategy) (gurugram OR noida OR delhi)',
+    ]
+    actor_id = APIFY_LINKEDIN_ACTOR.replace("/", "~")
+    endpoint = f"https://api.apify.com/v2/acts/{urllib.parse.quote(actor_id, safe='~')}/run-sync-get-dataset-items"
+    body = json.dumps(
+        {
+            "searchQueries": queries,
+            "postedLimit": "24h" if HOURS_OLD <= 24 else "week",
+            "sortBy": "date",
+            "maxPosts": APIFY_MAX_POSTS,
+            "scrapeReactions": False,
+            "scrapeComments": False,
+        }
+    ).encode("utf-8")
+
+    try:
+        req = urllib.request.Request(
+            endpoint,
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {APIFY_API_TOKEN}",
+                "User-Agent": "JobHunterBot/1.0",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        items = (
+            payload
+            if isinstance(payload, list)
+            else payload.get("elements", [])
+            if isinstance(payload, dict)
+            else []
+        )
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            raw_url = _clean_str(
+                item.get("linkedinUrl") or item.get("postUrl") or item.get("url")
+            )
+            norm_url = normalize_url(raw_url)
+            text = (
+                _clean_str(item.get("content") or item.get("text"))
+                .replace("\n", " ")
+                .strip()
+            )
+            if not norm_url or not text:
+                continue
+
+            author_obj = item.get("author")
+            if isinstance(author_obj, dict):
+                author = _clean_str(author_obj.get("name"), default="LinkedIn Author")
+            else:
+                author = _clean_str(item.get("authorName"), default="LinkedIn Author")
+
+            if is_excluded_company(author, text, norm_url) or EXCLUDE_KEYWORDS.search(
+                text
+            ):
+                continue
+            if not (
+                INCLUDE_KEYWORDS.search(text)
+                or re.search(r"\bstrategy\b", text, re.IGNORECASE)
+            ):
+                continue
+
+            # Optional freshness check when structured timestamp is returned
+            posted_at = item.get("postedAt")
+            posted_dt = None
+            if isinstance(posted_at, dict):
+                ts_ms = posted_at.get("timestamp")
+                date_str = posted_at.get("date")
+                if isinstance(ts_ms, (int, float)) and ts_ms > 0:
+                    posted_dt = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc)
+                elif isinstance(date_str, str) and date_str.strip():
+                    try:
+                        posted_dt = datetime.fromisoformat(
+                            date_str.replace("Z", "+00:00")
+                        )
+                    except ValueError:
+                        pass
+            elif isinstance(item.get("publishedAt"), str):
+                try:
+                    posted_dt = datetime.fromisoformat(
+                        item["publishedAt"].replace("Z", "+00:00")
+                    )
+                except ValueError:
+                    pass
+            if posted_dt is not None:
+                if posted_dt.tzinfo is None:
+                    posted_dt = posted_dt.replace(tzinfo=timezone.utc)
+                if posted_dt < cutoff:
+                    continue
+
+            engagement = item.get("engagement")
+            likes = None
+            if isinstance(engagement, dict) and engagement.get("likes") is not None:
+                likes = engagement.get("likes")
+            elif item.get("reactionsCount") is not None:
+                likes = item.get("reactionsCount")
+
+            snippet = text[:160] + ("..." if len(text) > 160 else "")
+            meta = f"{likes} likes · ≤ 24h" if likes is not None else "Posted ≤ 24h"
+            results.append(
+                {
+                    "id": f"li_post:{norm_url}",
+                    "norm_url": norm_url,
+                    "title": snippet,
+                    "company": author,
+                    "location": "Delhi NCR / Remote",
+                    "source": "LinkedIn Posts (Apify)",
+                    "url": raw_url,
+                    "meta": meta,
+                }
+            )
+    except Exception as e:
+        print(f"[Apify] Error fetching LinkedIn posts: {e}")
+    return results
+
+
 def main() -> None:
     dry_run = not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID)
     seen = load_seen()
 
     jobspy_jobs = fetch_jobspy_jobs()
+    li_posts = fetch_linkedin_posts_apify()
     wwr_jobs = fetch_wwr_jobs()
     remoteok_jobs = fetch_remoteok_jobs()
     x_jobs = asyncio.run(fetch_x_posts_async())
 
     all_jobs = []
     all_jobs.extend(jobspy_jobs)
+    all_jobs.extend(li_posts)
     all_jobs.extend(wwr_jobs)
     all_jobs.extend(remoteok_jobs)
     all_jobs.extend(x_jobs)

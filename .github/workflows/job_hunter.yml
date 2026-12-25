@@ -30,6 +30,8 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Optional: Apify free tier ($5/mo) to scan LinkedIn HR/TA hiring posts (no cookies)
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
           # Optional: add burner X cookies below to enable X (<50 likes) scanning
           X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
           X_CT0: ${{ secrets.X_CT0 }}

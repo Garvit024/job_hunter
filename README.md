@@ -11,9 +11,10 @@ Zero-cost job alert bot running on GitHub Actions twice daily (**9:30 AM IST** a
 
 ## Sources
 1. **LinkedIn & Naukri** via `python-jobspy` (Gurugram, Delhi, Noida; `hours_old=24`)
-2. **We Work Remotely** public RSS feeds
-3. **Remote OK** public JSON API
-4. **X (Twitter)** hiring posts (<50 likes) via `twikit` *(optional — gracefully skipped if cookies are unset)*
+2. **LinkedIn HR/TA Posts** via Apify `harvestapi/linkedin-post-search` *(optional, no LinkedIn cookies needed — gracefully skipped if `APIFY_API_TOKEN` is unset)*
+3. **We Work Remotely** public RSS feeds
+4. **Remote OK** public JSON API
+5. **X (Twitter)** hiring posts (<50 likes) via `twikit` *(optional — gracefully skipped if cookies are unset)*
 
 ## Local Setup & Dry Run
 
@@ -33,6 +34,8 @@ To test live Telegram alerts locally, optionally install `python-dotenv` and cre
 ```env
 TELEGRAM_BOT_TOKEN=your_bot_token
 TELEGRAM_CHAT_ID=your_chat_id
+# Optional Apify token for LinkedIn HR/TA posts (no LinkedIn cookies needed):
+# APIFY_API_TOKEN=your_apify_token
 # Optional burner X cookies:
 # X_AUTH_TOKEN=your_auth_token
 # X_CT0=your_ct0
@@ -49,6 +52,7 @@ TELEGRAM_CHAT_ID=your_chat_id
 2. Go to **Settings → Secrets and variables → Actions → New repository secret** and add:
    - `TELEGRAM_BOT_TOKEN` *(required)*
    - `TELEGRAM_CHAT_ID` *(required)*
+   - `APIFY_API_TOKEN` *(optional — from https://console.apify.com/settings/integrations; free tier gives \$5/mo credits, 3 queries × 10 posts × 2 runs/day ≈ \$3.60/mo)*
    - `X_AUTH_TOKEN` *(optional, from a burner X account)*
    - `X_CT0` *(optional, from a burner X account)*
 3. Ensure **Settings → Actions → General → Workflow permissions** allows **Read and write permissions** (the workflow also sets `permissions: contents: write` so it can commit `seen_jobs.json`).
