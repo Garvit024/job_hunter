@@ -3,10 +3,10 @@
 Zero-cost job alert bot running on GitHub Actions twice daily (**9:30 AM IST** and **6:30 PM IST**), sending fresh analytics roles to Telegram.
 
 ## Targeting
-- **Roles:** Business Analyst, Product Analyst, Data Analyst, Senior Analyst, Growth Analyst, Strategy Analyst, BI Analyst, Analytics / Decision Scientist
+- **Roles:** Business Analyst, Product Analyst, Data Analyst, Senior Analyst, Growth Analyst, Strategy Analyst, BI Analyst, Analytics / Decision Scientist, Senior Program Manager / Program Manager, Founder's Office / Chief of Staff, GTM / Go-To-Market, Strategy & Operations / Business Strategy / Strategic Initiatives / BizOps
 - **Locations:** Delhi NCR (Gurugram, Noida, New Delhi) and Remote
 - **Freshness:** Posted within the last 24 hours (`HOURS_OLD = 24`)
-- **Excluded Keywords:** intern, internship, fresher, trainee, apprentice, sales executive, telecaller, BPO, data entry, unpaid
+- **Excluded Keywords:** intern, internship, fresher, trainee, apprentice, sales executive, telecaller, BPO, data entry, unpaid, google tag manager
 - **Excluded Companies:** Blinkit, Eternal, Zomato, Policybazaar, PB Fintech
 
 ## Sources

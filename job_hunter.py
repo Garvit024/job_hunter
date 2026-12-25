@@ -1,7 +1,7 @@
 """
 Automated Free Job Hunter -> Telegram Bot
-Targets: Business Analyst, Product Analyst, Data Analyst, Senior Analyst,
-         Growth Analyst, Strategy Analyst, Analytics / Decision Scientist
+Targets: Analytics (Business/Product/Data/Growth/Strategy/BI/Decision Science),
+         Senior Program Manager, Founder's Office / Chief of Staff, GTM & Strategy
 Locations: Delhi NCR (Gurugram / Gurgaon / Noida / New Delhi) & Remote
 Sources:
   1. LinkedIn & Naukri (via python-jobspy, posted <= 24h)
@@ -40,6 +40,10 @@ SEARCH_TERMS = [
     "Business Analyst",
     "Product Analyst",
     "Data Analyst",
+    "Senior Program Manager",
+    "Founder's Office",
+    "GTM Strategy",
+    "Strategy Manager",
 ]
 LOCATIONS = [
     "Gurugram, Haryana, India",
@@ -51,13 +55,21 @@ MAX_LIKES_X = 50
 SEEN_FILE = Path("seen_jobs.json")
 
 INCLUDE_KEYWORDS = re.compile(
-    r"\b(business analyst|product analyst|data analyst|senior analyst|"
-    r"growth analyst|strategy analyst|analytics|bi analyst|decision scientist)\b",
+    r"\b("
+    r"business analyst|product analyst|data analyst|senior analyst|"
+    r"growth analyst|strategy analyst|analytics|bi analyst|decision scientist|"
+    r"senior program manager|program manager|"
+    r"founder'?s?\s+office|chief of staff|"
+    r"gtm|go[- ]to[- ]market|"
+    r"business strategy|corporate strategy|growth strategy|strategy manager|"
+    r"strategy\s*(?:&|and)\s*ops|strategy\s*(?:&|and)\s*operations|"
+    r"strategy lead|strategic initiatives|business operations|bizops"
+    r")\b",
     re.IGNORECASE,
 )
 EXCLUDE_KEYWORDS = re.compile(
     r"\b(intern|internship|fresher|trainee|apprentice|sales executive|"
-    r"telecaller|bpo|data entry|unpaid)\b",
+    r"telecaller|bpo|data entry|unpaid|google tag manager)\b",
     re.IGNORECASE,
 )
 EXCLUDED_COMPANIES = re.compile(
@@ -204,6 +216,7 @@ def fetch_jobspy_jobs() -> list[dict]:
                     )
             except Exception as e:
                 print(f"[jobspy] Error for {term!r} in {loc!r}: {e}")
+            time.sleep(1.5)
     return results
 
 
@@ -320,6 +333,7 @@ async def fetch_x_posts_async() -> list[dict]:
 
     queries = [
         '("hiring" OR "we\'re hiring") ("business analyst" OR "product analyst" OR "data analyst") ("delhi" OR "gurgaon" OR "gurugram" OR "noida" OR "remote") -filter:replies',
+        '("hiring" OR "we\'re hiring") ("founder\'s office" OR "founders office" OR "chief of staff" OR "program manager" OR "gtm" OR "strategy") ("delhi" OR "gurgaon" OR "gurugram" OR "noida" OR "remote") -filter:replies',
     ]
     for q in queries:
         try:
@@ -390,8 +404,8 @@ def format_and_send(jobs: list[dict]) -> None:
         return
 
     header = (
-        f"<b>New Analytics Jobs ({len(jobs)})</b>\n"
-        f"<i>Delhi NCR &amp; Remote · Last 24h</i>\n\n"
+        f"<b>New Target Jobs ({len(jobs)})</b>\n"
+        f"<i>Analytics, PM, Founder's Office, GTM &amp; Strategy · Delhi NCR &amp; Remote · Last 24h</i>\n\n"
     )
     chunks = []
     current = header
