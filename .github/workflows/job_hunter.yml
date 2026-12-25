@@ -1,0 +1,45 @@
+name: Automated Job Hunter to Telegram
+
+on:
+  schedule:
+    # Runs twice daily: 9:30 AM IST (04:00 UTC) and 6:30 PM IST (13:00 UTC)
+    - cron: "0 4,13 * * *"
+  workflow_dispatch: # Lets you click "Run workflow" anytime to test
+
+permissions:
+  contents: write
+
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Job Hunter
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Optional: add burner X cookies below to enable X (<50 likes) scanning
+          X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          X_CT0: ${{ secrets.X_CT0 }}
+        run: python job_hunter.py
+
+      - name: Save seen jobs to prevent duplicates
+        run: |
+          git config user.name "job-hunter-bot"
+          git config user.email "bot@users.noreply.github.com"
+          if [ -f seen_jobs.json ]; then
+            git add seen_jobs.json
+            git diff --staged --quiet || (git commit -m "Update seen_jobs.json" && git push)
+          fi

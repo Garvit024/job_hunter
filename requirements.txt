@@ -1,0 +1,4 @@
+python-jobspy
+twikit
+# Optional: for loading local .env files during testing
+# python-dotenv
