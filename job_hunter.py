@@ -76,6 +76,21 @@ EXCLUDED_COMPANIES = re.compile(
     r"\b(blinkit|eternal|zomato|policy\s*bazaar|pb\s*fintech)\b",
     re.IGNORECASE,
 )
+# Filters out candidate #OpenToWork posts that slip into HR/TA post searches
+SEEKER_POST_KEYWORDS = re.compile(
+    r"(#opentowork|\bopen to work\b|\bactively seeking\b|\bactively looking for\b|"
+    r"\bseeking (?:a |an )?(?:new )?(?:opportunity|opportunities|role|position)\b|"
+    r"\blooking for (?:a |an )?(?:job|opportunity|opportunities|referral|referrals|internship)\b|"
+    r"\bavailable for immediate\b)",
+    re.IGNORECASE,
+)
+HIRING_POST_KEYWORDS = re.compile(
+    r"\b(we are hiring|we'?re hiring|is hiring|now hiring|urgent hiring|hiring for|"
+    r"hiring a|hiring an|openings? for|looking to hire|send (?:your )?(?:cv|resume)|"
+    r"share (?:your )?(?:cv|resume)|dm (?:your )?(?:cv|resume)|mail (?:your )?(?:cv|resume)|"
+    r"drop your (?:cv|resume|email)|apply here|apply now)\b",
+    re.IGNORECASE,
+)
 
 # Query parameters stripped during URL normalization to prevent duplicate alerts
 TRACKING_QUERY_PARAMS = {
@@ -469,12 +484,12 @@ def fetch_linkedin_posts_apify() -> list[dict]:
 
     results = []
     cutoff = datetime.now(timezone.utc) - timedelta(hours=HOURS_OLD)
-    # Keep each query <= 5 boolean operators to respect harvestapi/linkedin-post-search limits.
-    # 3 queries x 10 posts x 2 runs/day ~= 1,800 posts/month (within Apify's $5/mo free tier).
+    # Use "we are hiring" / "hiring for" to avoid burning Apify credits on #OpenToWork posts.
+    # Each query stays <= 5 OR operators; 3 x 10 posts x 2 runs/day ~= $3.60/mo (within $5 free tier).
     queries = [
-        'hiring ("business analyst" OR "data analyst" OR "product analyst") (gurugram OR noida OR delhi)',
-        'hiring ("founder\'s office" OR "chief of staff" OR "program manager") (gurugram OR noida OR delhi)',
-        'hiring (gtm OR "go to market" OR strategy) (gurugram OR noida OR delhi)',
+        '("we are hiring" OR "hiring for") ("business analyst" OR "data analyst" OR "product analyst") (gurugram OR noida OR delhi)',
+        '("we are hiring" OR "hiring for") ("founder\'s office" OR "chief of staff" OR "program manager") (gurugram OR noida OR delhi)',
+        '("we are hiring" OR "hiring for") (gtm OR "go to market" OR strategy) (gurugram OR noida OR delhi)',
     ]
     actor_id = APIFY_LINKEDIN_ACTOR.replace("/", "~")
     endpoint = f"https://api.apify.com/v2/acts/{urllib.parse.quote(actor_id, safe='~')}/run-sync-get-dataset-items"
@@ -484,6 +499,7 @@ def fetch_linkedin_posts_apify() -> list[dict]:
             "postedLimit": "24h" if HOURS_OLD <= 24 else "week",
             "sortBy": "date",
             "maxPosts": APIFY_MAX_POSTS,
+            "profileScraperMode": "short",
             "scrapeReactions": False,
             "scrapeComments": False,
         }
@@ -530,8 +546,11 @@ def fetch_linkedin_posts_apify() -> list[dict]:
             else:
                 author = _clean_str(item.get("authorName"), default="LinkedIn Author")
 
-            if is_excluded_company(author, text, norm_url) or EXCLUDE_KEYWORDS.search(
-                text
+            if (
+                is_excluded_company(author, text, norm_url)
+                or EXCLUDE_KEYWORDS.search(text)
+                or SEEKER_POST_KEYWORDS.search(text)
+                or not HIRING_POST_KEYWORDS.search(text)
             ):
                 continue
             if not (
