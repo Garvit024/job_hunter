@@ -1,13 +1,18 @@
 """
 Automated Free Job Hunter -> Telegram Bot
-Targets: Analytics (Business/Product/Data/Growth/Strategy/BI/Decision Science),
-         Senior Program Manager, Founder's Office / Chief of Staff, GTM & Strategy
+Targets (strict):
+  - Senior Business Analyst / Business Analyst
+  - Senior Product Analyst / Product Analyst
+  - Senior Data Analyst / Data Analyst
+  - Senior Program Manager
+  - Founder's Office
 Locations: Delhi NCR (Gurugram / Gurgaon / Noida / New Delhi) & Remote
 Sources:
   1. LinkedIn & Naukri (via python-jobspy, posted <= 24h)
-  2. We Work Remotely (public RSS feeds, <= 24h)
-  3. Remote OK (public JSON API, <= 24h)
-  4. X / Twitter hiring posts (optional, via twikit cookies, < 50 likes)
+  2. LinkedIn HR/TA Posts (via Apify, optional, no cookies, < 100 likes)
+  3. We Work Remotely (public RSS feeds, <= 24h)
+  4. Remote OK (public JSON API, <= 24h)
+  5. X / Twitter hiring posts (optional, via twikit cookies, < 50 likes)
 """
 
 import asyncio
@@ -42,8 +47,6 @@ SEARCH_TERMS = [
     "Data Analyst",
     "Senior Program Manager",
     "Founder's Office",
-    "GTM Strategy",
-    "Strategy Manager",
 ]
 LOCATIONS = [
     "Gurugram, Haryana, India",
@@ -51,19 +54,17 @@ LOCATIONS = [
     "Noida, Uttar Pradesh, India",
 ]
 HOURS_OLD = 24
+MAX_LIKES_LINKEDIN = 100
 MAX_LIKES_X = 50
 SEEN_FILE = Path("seen_jobs.json")
 
 INCLUDE_KEYWORDS = re.compile(
     r"\b("
-    r"business analyst|product analyst|data analyst|senior analyst|"
-    r"growth analyst|strategy analyst|analytics|bi analyst|decision scientist|"
-    r"senior program manager|program manager|"
-    r"founder'?s?\s+office|chief of staff|"
-    r"gtm|go[- ]to[- ]market|"
-    r"business strategy|corporate strategy|growth strategy|strategy manager|"
-    r"strategy\s*(?:&|and)\s*ops|strategy\s*(?:&|and)\s*operations|"
-    r"strategy lead|strategic initiatives|business operations|bizops"
+    r"(?:(?:senior|sr\.?)\s+)?business\s+analyst|"
+    r"(?:(?:senior|sr\.?)\s+)?product\s+analyst|"
+    r"(?:(?:senior|sr\.?)\s+)?data\s+analyst|"
+    r"(?:(?:senior|sr\.?)\s+)program\s+manager|"
+    r"founder'?s?\s+office"
     r")\b",
     re.IGNORECASE,
 )
@@ -353,7 +354,7 @@ async def fetch_x_posts_async() -> list[dict]:
 
     queries = [
         '("hiring" OR "we\'re hiring") ("business analyst" OR "product analyst" OR "data analyst") ("delhi" OR "gurgaon" OR "gurugram" OR "noida" OR "remote") -filter:replies',
-        '("hiring" OR "we\'re hiring") ("founder\'s office" OR "founders office" OR "chief of staff" OR "program manager" OR "gtm" OR "strategy") ("delhi" OR "gurgaon" OR "gurugram" OR "noida" OR "remote") -filter:replies',
+        '("hiring" OR "we\'re hiring") ("senior program manager" OR "founder\'s office" OR "founders office") ("delhi" OR "gurgaon" OR "gurugram" OR "noida" OR "remote") -filter:replies',
     ]
     for q in queries:
         try:
@@ -425,7 +426,7 @@ def format_and_send(jobs: list[dict]) -> None:
 
     header = (
         f"<b>New Target Jobs ({len(jobs)})</b>\n"
-        f"<i>Analytics, PM, Founder's Office, GTM &amp; Strategy · Delhi NCR &amp; Remote · Last 24h</i>\n\n"
+        f"<i>BA, PA, DA, Sr. PM &amp; Founder's Office · Delhi NCR &amp; Remote · Last 24h</i>\n\n"
     )
     chunks = []
     current = header
@@ -484,12 +485,12 @@ def fetch_linkedin_posts_apify() -> list[dict]:
 
     results = []
     cutoff = datetime.now(timezone.utc) - timedelta(hours=HOURS_OLD)
-    # Use "we are hiring" / "hiring for" to avoid burning Apify credits on #OpenToWork posts.
+    # Strictly target the 8 profiles; use "we are hiring" / "hiring for" to cut #OpenToWork spam.
     # Each query stays <= 5 OR operators; 3 x 10 posts x 2 runs/day ~= $3.60/mo (within $5 free tier).
     queries = [
-        '("we are hiring" OR "hiring for") ("business analyst" OR "data analyst" OR "product analyst") (gurugram OR noida OR delhi)',
-        '("we are hiring" OR "hiring for") ("founder\'s office" OR "chief of staff" OR "program manager") (gurugram OR noida OR delhi)',
-        '("we are hiring" OR "hiring for") (gtm OR "go to market" OR strategy) (gurugram OR noida OR delhi)',
+        '("we are hiring" OR "hiring for") ("business analyst" OR "senior business analyst") (gurugram OR noida OR delhi)',
+        '("we are hiring" OR "hiring for") ("product analyst" OR "data analyst" OR "senior data analyst") (gurugram OR noida OR delhi)',
+        '("we are hiring" OR "hiring for") ("senior program manager" OR "founder\'s office" OR "founders office") (gurugram OR noida OR delhi)',
     ]
     actor_id = APIFY_LINKEDIN_ACTOR.replace("/", "~")
     endpoint = f"https://api.apify.com/v2/acts/{urllib.parse.quote(actor_id, safe='~')}/run-sync-get-dataset-items"
@@ -553,10 +554,16 @@ def fetch_linkedin_posts_apify() -> list[dict]:
                 or not HIRING_POST_KEYWORDS.search(text)
             ):
                 continue
-            if not (
-                INCLUDE_KEYWORDS.search(text)
-                or re.search(r"\bstrategy\b", text, re.IGNORECASE)
-            ):
+            if not INCLUDE_KEYWORDS.search(text):
+                continue
+
+            engagement = item.get("engagement")
+            likes = None
+            if isinstance(engagement, dict) and engagement.get("likes") is not None:
+                likes = engagement.get("likes")
+            elif item.get("reactionsCount") is not None:
+                likes = item.get("reactionsCount")
+            if likes is not None and likes >= MAX_LIKES_LINKEDIN:
                 continue
 
             # Optional freshness check when structured timestamp is returned
@@ -586,13 +593,6 @@ def fetch_linkedin_posts_apify() -> list[dict]:
                     posted_dt = posted_dt.replace(tzinfo=timezone.utc)
                 if posted_dt < cutoff:
                     continue
-
-            engagement = item.get("engagement")
-            likes = None
-            if isinstance(engagement, dict) and engagement.get("likes") is not None:
-                likes = engagement.get("likes")
-            elif item.get("reactionsCount") is not None:
-                likes = item.get("reactionsCount")
 
             snippet = text[:160] + ("..." if len(text) > 160 else "")
             meta = f"{likes} likes · ≤ 24h" if likes is not None else "Posted ≤ 24h"

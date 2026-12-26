@@ -3,15 +3,15 @@
 Zero-cost job alert bot running on GitHub Actions twice daily (**~9:47 AM IST** and **~6:47 PM IST**), sending fresh analytics roles to Telegram.
 
 ## Targeting
-- **Roles:** Business Analyst, Product Analyst, Data Analyst, Senior Analyst, Growth Analyst, Strategy Analyst, BI Analyst, Analytics / Decision Scientist, Senior Program Manager / Program Manager, Founder's Office / Chief of Staff, GTM / Go-To-Market, Strategy & Operations / Business Strategy / Strategic Initiatives / BizOps
+- **Roles (strict):** Senior Business Analyst, Business Analyst, Senior Product Analyst, Product Analyst, Senior Data Analyst, Data Analyst, Senior Program Manager, Founder's Office
 - **Locations:** Delhi NCR (Gurugram, Noida, New Delhi) and Remote
-- **Freshness:** Posted within the last 24 hours (`HOURS_OLD = 24`)
+- **Freshness & Engagement:** Posted within the last 24 hours (`HOURS_OLD = 24`); LinkedIn HR/TA posts `< 100 likes` (`MAX_LIKES_LINKEDIN = 100`); X posts `< 50 likes` (`MAX_LIKES_X = 50`)
 - **Excluded Keywords:** intern, internship, fresher, trainee, apprentice, sales executive, telecaller, BPO, data entry, unpaid, google tag manager
 - **Excluded Companies:** Blinkit, Eternal, Zomato, Policybazaar, PB Fintech
 
 ## Sources
 1. **LinkedIn & Naukri** via `python-jobspy` (Gurugram, Delhi, Noida; `hours_old=24`)
-2. **LinkedIn HR/TA Posts** via Apify `harvestapi/linkedin-post-search` *(optional, no LinkedIn cookies needed — gracefully skipped if `APIFY_API_TOKEN` is unset)*
+2. **LinkedIn HR/TA Posts** via Apify `harvestapi/linkedin-post-search` *(optional, no LinkedIn cookies needed, `< 100 likes` — gracefully skipped if `APIFY_API_TOKEN` is unset)*
 3. **We Work Remotely** public RSS feeds
 4. **Remote OK** public JSON API
 5. **X (Twitter)** hiring posts (<50 likes) via `twikit` *(optional — gracefully skipped if cookies are unset)*
