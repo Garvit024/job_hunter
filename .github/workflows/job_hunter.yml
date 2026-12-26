@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: job-hunter
+  cancel-in-progress: false
+
 jobs:
   hunt:
     runs-on: ubuntu-latest
@@ -43,5 +47,9 @@ jobs:
           git config user.email "bot@users.noreply.github.com"
           if [ -f seen_jobs.json ]; then
             git add seen_jobs.json
-            git diff --staged --quiet || (git commit -m "Update seen_jobs.json" && git push)
+            if ! git diff --staged --quiet; then
+              git commit -m "Update seen_jobs.json"
+              git pull --rebase origin main
+              git push
+            fi
           fi
