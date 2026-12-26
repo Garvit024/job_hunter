@@ -2,8 +2,9 @@ name: Automated Job Hunter to Telegram
 
 on:
   schedule:
-    # Runs twice daily: 9:30 AM IST (04:00 UTC) and 6:30 PM IST (13:00 UTC)
-    - cron: "0 4,13 * * *"
+    # Off-peak minute (:17) to avoid GitHub Actions :00 UTC congestion/skips
+    # Runs twice daily: ~9:47 AM IST (04:17 UTC) and ~6:47 PM IST (13:17 UTC)
+    - cron: "17 4,13 * * *"
   workflow_dispatch: # Lets you click "Run workflow" anytime to test
 
 permissions:
