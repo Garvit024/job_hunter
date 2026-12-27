@@ -8,10 +8,10 @@ Targets (strict):
   - Founder's Office
 Locations: Delhi NCR (Gurugram / Gurgaon / Noida / New Delhi) & Remote
 Sources:
-  1. LinkedIn & Naukri (via python-jobspy, posted <= 24h)
+  1. LinkedIn & Naukri (via python-jobspy, posted <= 48h)
   2. LinkedIn HR/TA Posts (via Apify, optional, no cookies, < 100 likes)
-  3. We Work Remotely (public RSS feeds, <= 24h)
-  4. Remote OK (public JSON API, <= 24h)
+  3. We Work Remotely (public RSS feeds, <= 48h)
+  4. Remote OK (public JSON API, <= 48h)
   5. X / Twitter hiring posts (optional, via twikit cookies, < 50 likes)
 """
 
@@ -53,7 +53,7 @@ LOCATIONS = [
     "Delhi, India",
     "Noida, Uttar Pradesh, India",
 ]
-HOURS_OLD = 24
+HOURS_OLD = 48
 MAX_LIKES_LINKEDIN = 100
 MAX_LIKES_X = 50
 SEEN_FILE = Path("seen_jobs.json")
@@ -232,7 +232,7 @@ def fetch_jobspy_jobs() -> list[dict]:
                             "location": location,
                             "source": site,
                             "url": raw_url,
-                            "meta": "Posted ≤ 24h",
+                            "meta": f"Posted ≤ {HOURS_OLD}h",
                         }
                     )
             except Exception as e:
@@ -287,7 +287,7 @@ def fetch_wwr_jobs() -> list[dict]:
                         "location": "Remote",
                         "source": "We Work Remotely",
                         "url": link,
-                        "meta": "Posted ≤ 24h",
+                        "meta": f"Posted ≤ {HOURS_OLD}h",
                     }
                 )
         except Exception as e:
@@ -329,7 +329,7 @@ def fetch_remoteok_jobs() -> list[dict]:
                     "location": location,
                     "source": "Remote OK",
                     "url": raw_url,
-                    "meta": "Posted ≤ 24h",
+                    "meta": f"Posted ≤ {HOURS_OLD}h",
                 }
             )
     except Exception as e:
@@ -390,7 +390,7 @@ async def fetch_x_posts_async() -> list[dict]:
                         "location": "Delhi NCR / Remote",
                         "source": "X (Twitter)",
                         "url": url,
-                        "meta": f"{likes} likes · ≤ 24h",
+                        "meta": f"{likes} likes · ≤ {HOURS_OLD}h",
                     }
                 )
         except Exception as e:
@@ -426,7 +426,7 @@ def format_and_send(jobs: list[dict]) -> None:
 
     header = (
         f"<b>New Target Jobs ({len(jobs)})</b>\n"
-        f"<i>BA, PA, DA, Sr. PM &amp; Founder's Office · Delhi NCR &amp; Remote · Last 24h</i>\n\n"
+        f"<i>BA, PA, DA, Sr. PM &amp; Founder's Office · Delhi NCR &amp; Remote · Last {HOURS_OLD}h</i>\n\n"
     )
     chunks = []
     current = header
@@ -595,7 +595,7 @@ def fetch_linkedin_posts_apify() -> list[dict]:
                     continue
 
             snippet = text[:160] + ("..." if len(text) > 160 else "")
-            meta = f"{likes} likes · ≤ 24h" if likes is not None else "Posted ≤ 24h"
+            meta = f"{likes} likes · ≤ {HOURS_OLD}h" if likes is not None else f"Posted ≤ {HOURS_OLD}h"
             results.append(
                 {
                     "id": f"li_post:{norm_url}",

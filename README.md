@@ -5,7 +5,7 @@ Zero-cost job alert bot running on GitHub Actions twice daily (**~9:47 AM IST** 
 ## Targeting
 - **Roles (strict):** Senior Business Analyst, Business Analyst, Senior Product Analyst, Product Analyst, Senior Data Analyst, Data Analyst, Senior Program Manager, Founder's Office
 - **Locations:** Delhi NCR (Gurugram, Noida, New Delhi) and Remote
-- **Freshness & Engagement:** Posted within the last 24 hours (`HOURS_OLD = 24`); LinkedIn HR/TA posts `< 100 likes` (`MAX_LIKES_LINKEDIN = 100`); X posts `< 50 likes` (`MAX_LIKES_X = 50`)
+- **Freshness & Engagement:** Posted within the last 48 hours (`HOURS_OLD = 48`); LinkedIn HR/TA posts `< 100 likes` (`MAX_LIKES_LINKEDIN = 100`); X posts `< 50 likes` (`MAX_LIKES_X = 50`)
 - **Excluded Keywords:** intern, internship, fresher, trainee, apprentice, sales executive, telecaller, BPO, data entry, unpaid, google tag manager
 - **Excluded Companies:** Blinkit, Eternal, Zomato, Policybazaar, PB Fintech
 
